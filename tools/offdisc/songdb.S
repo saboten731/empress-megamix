@@ -1310,6 +1310,7 @@ resource_cached_grade_delta:
 #else
         ASSET_HOOK asset_unpack_hook, asset_unpack
 #endif
+        ASSET_HOOK asset_bga_bind_hook, asset_bga_bind
         ASSET_HOOK asset_release_hook, asset_release
         ASSET_HOOK asset_workspace_exit_hook, asset_workspace_exit
 #ifdef ASSET_SPLIT_TEXTURE

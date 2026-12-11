@@ -87,6 +87,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x135274: (0x8c650218, None, None),
          0x135460: (0x00051880, 'j', 'asset_length_guard'),
          0x135464: (0x00431021, None, None),
+         0x1ec690: (JAL(0x22c870), 'jal', 'asset_bga_bind_hook'),
          0x135830: (JAL(0x13a4b0), 'jal', 'asset_release_hook'),
          0x1f5e7c: (JAL(0x13a420), 'jal', 'asset_workspace_hook'),
          0x1f1258: (JAL(0x13a420), 'jal', 'asset_workspace_exit_hook'),
@@ -839,6 +840,7 @@ def main():
             assert word(site)==JAL(target), hex(site)
             words[site]=(JAL(target),JAL(syms['boot_'+name+'_hook']))
     words.update(DATA)
+    assert word(0x1ec694) == 0x7fb00000, 'BGA bind delay slot must save s0'
     for va, (o_, kind, sym) in HOOKS.items():
         words[va] = (o_, NOP if kind is None else (2 if kind == 'j' else 3) << 26 | (syms[sym] >> 2) & 0x3ffffff)
     lamp_sites=reference.scan('lamp_sites',lambda:[[va,word(va)]for va in range(*LAMP_RANGE,4)if word(va)&0xffff==0x6e8 and word(va)>>26 in (0x20,0x24,0x28,0x09)])
