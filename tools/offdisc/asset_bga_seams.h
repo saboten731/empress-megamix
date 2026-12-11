@@ -41,9 +41,13 @@ static int bga_tiled_metadata(const u8 *data, u32 bytes, u32 sheets)
         (table & 3) || bytes - table < 4 * clips || bytes - table - 4 * clips > 15)
         return 0;
 
-    for (u32 i = 0; i < sheets; i++)
+    for (u32 i = 0; i < sheets; i++) {
         if (bga_u32(data + 16 + 4 * i) != (512u << 16 | 640u))
             return 0;
+#ifdef LOOP_PAD
+        LOOP_PAD(); /* EE short-loop erratum */
+#endif
+    }
     for (u32 i = 0; i < sprites; i++) {
         const u8 *rect = data + 0xd0 + 8 * i;
         u32 x = bga_u16(rect), y = bga_u16(rect + 2);

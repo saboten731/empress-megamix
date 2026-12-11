@@ -542,6 +542,7 @@ void asset_release(void *base)
                 asset_bga_bases[i] = 0;
                 break;
             }
+            LOOP_PAD();
         }
     }
 #endif
