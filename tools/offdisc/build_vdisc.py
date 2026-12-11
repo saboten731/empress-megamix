@@ -88,6 +88,7 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x135460: (0x00051880, 'j', 'asset_length_guard'),
          0x135464: (0x00431021, None, None),
          0x1ec690: (JAL(0x22c870), 'jal', 'asset_bga_bind_hook'),
+         0x134d2c: (JAL(0x135540), 'jal', 'asset_bga_draw_hook'),
          0x135830: (JAL(0x13a4b0), 'jal', 'asset_release_hook'),
          0x1f5e7c: (JAL(0x13a420), 'jal', 'asset_workspace_hook'),
          0x1f1258: (JAL(0x13a420), 'jal', 'asset_workspace_exit_hook'),
@@ -482,7 +483,7 @@ def main():
     probe_id=None
     if os.environ.get('INPUT_LOG')=='1':
         h=hashlib.sha256()
-        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','wheel_cache.h','asset_memory.c','eighth_hud.c','eighth_hud_assets.h','input_probe.c','input_probe.h','io_probe.c','io_probe.h','build_vdisc.py'):
+        for name in ('vdisc.c','songdb.c','songdb.S','random_title.h','save_runtime.c','save_text.h','save_compact.c','profile_location.h','save_checkpoint.c','save_checkpoint.h','profile_format.c','profile_format.h','profile_wire.h','profile_schema.c','profile_schema.h','profile_async.c','profile_async.h','profile_transaction.c','profile_transaction.h','profile_mc.c','profile_mc.h','songdb.h','song_window.c','menu_settings.h','mod_menu.c','play_preview.c','play_preview_editor.c','customize_settings.h','custom_art.h','customize_render.c','customize_judgement.c','customize_assets.c','ui_overlay.c','live_controller.c','quick_retry.c','lane_options.c','native_modifiers.c','floating_hispeed.c','lift.c','bpm_notice.c','gauge_shift.c','fast_slow.c','audio_dispatch.c','ranking.c','song_reference.c','song_resources.c','song_resources.h','result_title.c','select_artwork.c','wheel_cache.h','asset_memory.c','asset_bga_seams.h','eighth_hud.c','eighth_hud_assets.h','input_probe.c','input_probe.h','io_probe.c','io_probe.h','build_vdisc.py'):
             h.update(name.encode()+b'\0'+open(os.path.join(HERE,name),'rb').read())
         h.update(('FILE_IO_LOG='+os.environ.get('FILE_IO_LOG','0')+' USB_BENCH='+os.environ.get('USB_BENCH','0')+' MMCE_BENCH='+os.environ.get('MMCE_BENCH','0')+' PORTABLE_LAUNCHER='+os.environ.get('PORTABLE_LAUNCHER','0')).encode())
         if frame_order:h.update(b'ASSET_FRAME_ORDER=1')
@@ -608,6 +609,7 @@ def main():
         for va,sym in ((0x1d5f40,'save_load_ui_hook'),(0x1d64e0,'save_load_auto_hook')):
             assert (word(va),word(va+4))==(0x27bdffd0,0x3c020079)
             lines+=['W %x %08x %08x' % (va,word(va),2<<26|syms[sym]>>2),'W %x %08x 00000000' % (va+4,word(va+4))]
+    assert word(0x134d30)==0x00432821, 'Unexpected retail BGA draw delay slot'
     assert (word(0x1134d0),word(0x1134d4))==(0x27bdffd0,0xffb10010), 'Unexpected retail FILEIO handle-count entry'
     # Both runtime variants fix ONLY the explicit zero-ACK rejection exit.
     # The cleanup gets native's own s3 descriptor and preserves -11; normal

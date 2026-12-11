@@ -1311,6 +1311,14 @@ resource_cached_grade_delta:
         ASSET_HOOK asset_unpack_hook, asset_unpack
 #endif
         ASSET_HOOK asset_bga_bind_hook, asset_bga_bind
+        .globl asset_bga_draw_hook
+asset_bga_draw_hook:
+        SAVE
+        jal asset_bga_draw
+        move $7,$16             # current native animation element
+        RESTORE
+        jr $31
+        nop
         ASSET_HOOK asset_release_hook, asset_release
         ASSET_HOOK asset_workspace_exit_hook, asset_workspace_exit
 #ifdef ASSET_SPLIT_TEXTURE

@@ -1,5 +1,5 @@
 /* Large imported animations: native workspace sizing and fragmented-heap load.
- * Startup/loading only. Rendering, animation tracks and streaming are native. */
+ * Also records the metadata format for legacy BGA geometry correction. */
 typedef struct { u32 count; u32 *trim; u32 split_loads, failures, failed_bytes;
     u32 stream_loads, trimmed_bytes;
     void *movie_work;u32 movie_capacity,movie_busy;
@@ -34,6 +34,45 @@ static void asset_decode_profile(void *out,const void *in,u32 n)
 #ifndef ASSET_ENTRIES
 #define ASSET_ENTRIES ((u8 *)0)
 #define ASSET_ENTRY_COUNT 0
+#endif
+
+
+#ifndef ASSET_MEMORY_TEST
+#include "asset_bga_seams.h"
+
+/* Publish the original metadata classification with the owned native slot.
+ * Both imported decode paths publish only after all sheets are ready. */
+#define BGA_SLOT_COUNT 32
+static u32 asset_bga_bases[BGA_SLOT_COUNT];
+
+static int asset_bga_slot(const u32 *entry)
+{
+    u32 offset = (u32)entry - (u32)ASSET_ENTRIES;
+    if (offset >= BGA_SLOT_COUNT * 0x228 || offset % 0x228)
+        return -1;
+    return offset / 0x228;
+}
+
+static void asset_bga_publish(u32 *entry, int tiled)
+{
+    int slot = asset_bga_slot(entry);
+    if (slot >= 0)
+        asset_bga_bases[slot] = tiled ? entry[0] : 0;
+}
+
+void asset_bga_draw(u32 *entry, const u16 *rect, s32 *params, const u8 *element)
+{
+    int slot = asset_bga_slot(entry);
+    if (slot >= 0 && entry[0] && asset_bga_bases[slot] == entry[0] &&
+        !(params[14] & 0xffff)) {
+        const u16 *pos = *(const u16 *const *)(element + 20);
+        bga_join_axis(pos[1], rect[2], 168, 298, 304, BGA_X_ZOOM,
+                      params, params + 2, params + 4);
+        bga_join_axis(pos[2], rect[3], 0, 219, 416, BGA_Y_ZOOM,
+                      params + 1, params + 3, params + 5);
+    }
+    ((void (*)(u32 *, const u16 *, s32 *))0x135540)(entry, rect, params);
+}
 #endif
 
 /* The primary metadata allocation owns this sidecar; native unload passes that
@@ -496,6 +535,16 @@ void asset_release(void *base)
 {
     asset_parts_t **link=&asset_parts,*parts;
     u32 i;
+#ifndef ASSET_MEMORY_TEST
+    if (base) {
+        for (i = 0; i < BGA_SLOT_COUNT; i++) {
+            if (asset_bga_bases[i] == (u32)base) {
+                asset_bga_bases[i] = 0;
+                break;
+            }
+        }
+    }
+#endif
     while ((parts=*link)) {
         if (parts->base==base) {
             *link=parts->next;
@@ -590,6 +639,9 @@ void asset_unpack(void *request,u32 *entry)
     }
     packed=input+16+n*8;
     asset_decode(base,packed,meta);
+#ifndef ASSET_MEMORY_TEST
+    int tiled = entry[0x84] >= 463 && bga_tiled_metadata(base, meta, n);
+#endif
     entry[0]=(u32)base;
     asset_register(entry); /* original sprite/animation/track pointer relocation */
     packed+=sizes[1];offset=meta;
@@ -600,6 +652,9 @@ void asset_unpack(void *request,u32 *entry)
         entry[6+i*4]=entry[7+i*4]=(u32)sheet;
         packed+=sizes[3+i*2];offset+=sizes[2+i*2];LOOP_PAD();
     }
+#ifndef ASSET_MEMORY_TEST
+    asset_bga_publish(entry, tiled);
+#endif
     return;
 failed:
     /* Never let the native LZ writer scribble over address zero on exhaustion.
@@ -768,6 +823,9 @@ int asset_queue(u32 *q)
     for(i=0;i<n;i++){parts->sheet[i]=0;LOOP_PAD();}
     offset=16+n*8;
     if(!asset_stream_chunk(q[4],offset,sizes[1],base,meta,meta))goto failed_parts;
+#ifndef ASSET_MEMORY_TEST
+    int tiled = bga_tiled_metadata(base, meta, n);
+#endif
     for(i=0;i<n;i++) {
         keep[i]=asset_sheet_keep(base,meta,i,sizes[2+i*2]);
         saved+=sizes[2+i*2]-keep[i];order[i]=i;LOOP_PAD();
@@ -816,6 +874,9 @@ int asset_queue(u32 *q)
         entry[5+i*4]=(u32)parts->sheet[i]+1024;
         entry[6+i*4]=entry[7+i*4]=(u32)parts->sheet[i];LOOP_PAD();
     }
+#ifndef ASSET_MEMORY_TEST
+    asset_bga_publish(entry, tiled);
+#endif
     asset_memory.stream_loads++;asset_memory.trimmed_bytes+=saved;
     return 1;
 failed_parts:asset_release(base);
