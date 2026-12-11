@@ -92,11 +92,19 @@ unsigned long long prep_movie_work_allocate(unsigned long long n)
     pp_alloc_result=(u32)(unsigned long)p;if(n && !p)pp_alloc_failures++;
     prep_probe_mark(0x41);return (unsigned long)p;
 }
+static unsigned long long pp_frame_buffer(unsigned long long n)
+{
+#ifdef ASSET_FRAME_ORDER
+    return (unsigned long)asset_movie_frame_alloc((u32)n);
+#else
+    return pp_native(0x13a4c0)(n);
+#endif
+}
 unsigned long long prep_movie_frame_allocate(unsigned long long n)
 {
-    if(!pp_active || (!pp_in_chart && pp_word(0x2ad534)>=4))return pp_native(0x13a4c0)(n);
+    if(!pp_active || (!pp_in_chart && pp_word(0x2ad534)>=4))return pp_frame_buffer(n);
     pp_alloc_bytes=(u32)n;pp_alloc_result=0;prep_probe_mark(0x42);
-    unsigned long long p=pp_native(0x13a4c0)(n);
+    unsigned long long p=pp_frame_buffer(n);
     pp_alloc_result=(u32)p;if(n && !p)pp_alloc_failures++;
     prep_probe_mark(0x43);return p;
 }

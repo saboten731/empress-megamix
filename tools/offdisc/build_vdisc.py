@@ -658,6 +658,12 @@ def main():
         lines.append('asset_split_texture 1')
     if frame_order:
         lines.append('asset_frame_order 1')
+        for site, target, hook in ((0x1f24f8, 0x13a520, 'asset_movie_start_hook'),
+                                   (0x1f2d14, 0x1e3100, 'asset_movie_retry_hook')):
+            assert word(site) == JAL(target) and word(site + 4) == 0
+            words[site] = (JAL(target), JAL(syms[hook]))
+        assert word(0x13235c)==JAL(0x132760)
+        words[0x13235c]=(JAL(0x132760),JAL(syms['asset_movie_ring_init_hook']))
         assert word(0x131c00)==JAL(0x13a4b0)
         words[0x131c00]=(JAL(0x13a4b0),JAL(syms['asset_movie_frame_free_hook']))
         if not prep_watch:

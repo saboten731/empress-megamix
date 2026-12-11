@@ -1427,6 +1427,27 @@ asset_length_guard:
         ASSET_HOOK asset_movie_alloc_hook, asset_movie_alloc
         ASSET_HOOK asset_movie_free_hook, asset_movie_free
 #ifdef ASSET_FRAME_ORDER
+        # Both displaced calls have a nop delay slot and take no arguments.
+        # On failure no new bank, backing stream or movie worker was started.
+        # Suppress the preparation substate while the native abort retires PLAY.
+        .macro PLAY_MOVIE_ENTRY name, displaced
+        .globl \name
+\name:
+        SAVE
+        jal asset_play_movie_prepare
+        nop
+        RESTORE
+        beq $2,$zero,1f
+        nop
+        j \displaced
+        nop
+1:      addiu $2,$zero,3
+        j 0x1f30ac
+        sw $2,-30392($gp)
+        .endm
+        PLAY_MOVIE_ENTRY asset_movie_start_hook, 0x13a520
+        PLAY_MOVIE_ENTRY asset_movie_retry_hook, 0x1e3100
+        ASSET_HOOK asset_movie_ring_init_hook, asset_movie_ring_init
         ASSET_HOOK asset_movie_frame_alloc_hook, asset_movie_frame_alloc
         ASSET_HOOK asset_movie_frame_free_hook, asset_movie_frame_free
 #endif
