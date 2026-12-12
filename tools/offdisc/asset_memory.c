@@ -62,16 +62,23 @@ static void asset_bga_publish(u32 *entry, int tiled)
 
 void asset_bga_draw(u32 *entry, const u16 *rect, s32 *params, const u8 *element)
 {
+    /* Retail packet cursor (gp - 0x7bb0), also used by the draw probes. */
+    volatile u32 *cursor = (volatile u32 *)0x2ad040;
+    u32 before = 0;
     int slot = asset_bga_slot(entry);
     if (slot >= 0 && entry[0] && asset_bga_bases[slot] == entry[0] &&
         !(params[14] & 0xffff)) {
         const u16 *pos = *(const u16 *const *)(element + 20);
+        if (bga_filtered_tile(params))
+            before = *cursor;
         bga_join_axis(pos[1], rect[2], 168, 298, 304, BGA_X_ZOOM,
                       params, params + 2, params + 4);
         bga_join_axis(pos[2], rect[3], 0, 219, 416, BGA_Y_ZOOM,
                       params + 1, params + 3, params + 5);
     }
     ((void (*)(u32 *, const u16 *, s32 *))0x135540)(entry, rect, params);
+    if (before)
+        bga_tile_uv((volatile u32 *)before, *cursor - before, rect, params);
 }
 #endif
 

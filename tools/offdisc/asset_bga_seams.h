@@ -141,4 +141,47 @@ static void bga_join_axis(s32 key, s32 extent, s32 offset, s32 source, s32 outpu
     *zoom = percent;
 }
 
+static int bga_filtered_tile(const s32 *p)
+{
+    return p[9] == 1 && !(p[14] & 0xffff) && !p[2] && !p[3] && p[4] > 0 && p[5] > 0;
+}
+
+/* FUN_00139200 moves both UV edges in by a whole texel for TEX1=0x60.
+ * Adjacent tiles have no such border. Keep linear filtering, but inset by
+ * the minimum number of sixteenths that keeps the first/last pixel centre
+ * inside the tile's texel centres. XY already has the native -8 bias.
+ * For D destination pixels and W texels, i + (16W-2i)/(2D) >= 8. */
+static u32 bga_inset(u32 w, u32 d)
+{
+    return d <= w ? 0 : (8 * (d - w) + d - 2) / (d - 1);
+}
+
+/* One synchronous, unrotated sprite. Only touch the two UV payloads in
+ * the newly queued A+D packet, before submission. Both SCISSOR and ALPHA
+ * have optional save/restore pairs. Reject an absent or unexpected draw. */
+static void bga_tile_uv(volatile u32 *packet, u32 bytes, const unsigned short *rect,
+                        const s32 *params)
+{
+    u32 alpha = (params[8] & 0xffff) < 2;
+    u32 clip = params[10] != 0;
+    u32 count = 10 + 2 * (alpha + clip);
+    if (bytes != count * 16 || packet[0] != (0x20000000u | (count - 1)))
+        return;
+    volatile u32 *uv = packet + 4 * (5 + alpha + clip);
+    u32 x = rect[0], y = rect[1] & 1023, w = rect[2], h = rect[3];
+    u32 first = (x << 4) | (y << 20);
+    u32 last = ((x + w) << 4) | ((y + h) << 20);
+    if (uv[-4] != 0x60 || uv[-2] != 0x14 || uv[2] != 3 || uv[6] != 5 ||
+        uv[10] != 3 || uv[14] != 5 || uv[0] != first + 0x100010 ||
+        uv[8] != last - 0x100010)
+        return;
+    u32 dw = ((uv[12] & 0xffff) - (uv[4] & 0xffff)) >> 4;
+    u32 dh = ((uv[12] >> 16) - (uv[4] >> 16)) >> 4;
+    if (!dw || !dh || dw > 4095 || dh > 4095)
+        return;
+    u32 inset = bga_inset(w, dw) | (bga_inset(h, dh) << 16);
+    uv[0] = first + inset;
+    uv[8] = last - inset;
+}
+
 #endif

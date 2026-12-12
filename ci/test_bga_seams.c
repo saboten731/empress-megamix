@@ -135,6 +135,93 @@ static void test_metadata(void)
     assert(!bga_tiled_metadata(data, sizeof(data), 2));
 }
 
+/* Retail linear sprite packet, including optional SCISSOR and ALPHA.
+ * Use the two top cells of a clipped 128x128 grid, plus narrow crops. */
+static void test_filtered(u32 w, u32 h, u32 dw, u32 dh, s32 clip, s32 mode)
+{
+    unsigned short rect[] = {263, 4226, w, h};
+    s32 params[15] = {0};
+    params[8] = mode;
+    params[9] = 1;
+    params[10] = clip;
+    u32 extra = clip + (mode < 2);
+    u32 n = 10 + 2 * extra;
+    u32 pkt[56] = {0}, saved[56];
+    u32 *uv = pkt + 4 * (5 + extra);
+    pkt[0] = 0x20000000u | (n - 1);
+    uv[-4] = 0x60;
+    uv[-2] = 0x14;
+    uv[2] = uv[10] = 3;
+    uv[6] = uv[14] = 5;
+    uv[4] = (1800u << 20) | (1650u << 4) | 0x80008;
+    uv[12] = uv[4] + (dw << 4) + (dh << 20);
+    u32 a = (263u << 4) | (130u << 20);
+    u32 b = a + (w << 4) + (h << 20);
+    uv[0] = a + 0x100010;
+    uv[8] = b - 0x100010;
+    for (int i = 0; i < 56; ++i) saved[i] = pkt[i];
+
+    bga_tile_uv(pkt, 0, rect, params);
+    bga_tile_uv(pkt, 16 * n - 16, rect, params);
+    uv[10] = 5;
+    bga_tile_uv(pkt, 16 * n, rect, params);
+    uv[10] = 3;
+    uv[-4] = 1;
+    bga_tile_uv(pkt, 16 * n, rect, params);
+    uv[-4] = 0x60;
+    for (int i = 0; i < 56; ++i) assert(saved[i] == pkt[i]);
+
+    bga_tile_uv(pkt, 16 * n, rect, params);
+    for (int i = 0; i < 56; ++i)
+        if (pkt + i != uv && pkt + i != uv + 8) assert(saved[i] == pkt[i]);
+    for (int axis = 0; axis < 2; ++axis) {
+        u32 t = axis ? h : w, d = axis ? dh : dw;
+        u32 lo = ((uv[0] - a) >> (axis * 16)) & 65535;
+        u32 hi = ((b - uv[8]) >> (axis * 16)) & 65535;
+        assert(lo == hi && lo <= 8);
+        /* At the outer pixel centres, both bilinear taps stay in bounds.
+         * For enlargement the first sample is <1/16 from the first centre. */
+        u32 centre = lo * 2 * d + 16 * t - 2 * lo;
+        assert(centre >= 8 * 2 * d);
+        if (d > t) assert(centre < 9 * 2 * d);
+        else assert(lo == 0);
+    }
+    u32 left = uv[0], right = uv[8];
+    bga_tile_uv(pkt, 16 * n, rect, params);
+    assert(uv[0] == left && uv[8] == right);
+}
+
+static void test_sampling(void)
+{
+    s32 params[15] = {0};
+    params[4] = 102;
+    params[5] = 190;
+    assert(!bga_filtered_tile(params));
+    params[9] = 1;
+    assert(bga_filtered_tile(params));
+    params[2] = -3;
+    assert(!bga_filtered_tile(params));
+    params[2] = 0;
+    params[14] = 1;
+    assert(!bga_filtered_tile(params));
+    params[14] = 0;
+    params[5] = -190;
+    assert(!bga_filtered_tile(params));
+    for (int mode = 0; mode < 4; ++mode)
+        for (int clip = 0; clip < 2; ++clip) {
+            test_filtered(125, 128, 128, 243, clip, mode);
+            test_filtered(128, 128, 130, 243, clip, mode);
+            test_filtered(1, 2, 2, 4, clip, mode);
+            test_filtered(48, 40, 31, 49, clip, mode);
+        }
+    for (u32 w = 1; w <= 128; ++w)
+        for (u32 d = 1; d <= 640; ++d) {
+            u32 i = bga_inset(w, d);
+            assert(i <= 8 && 2 * d * i + 16 * w - 2 * i >= 16 * d);
+            if (i) assert(2 * d * (i - 1) + 16 * w - 2 * (i - 1) < 16 * d);
+        }
+}
+
 int main(void)
 {
     test_axis(168, 298, 304, 102);
@@ -146,6 +233,7 @@ int main(void)
     assert(sample(299, 253, 1) == 3);
     assert(sample(300, 253, 1) == 4);
     assert(sample(169, 253, 1) == 0);
+    test_sampling();
     test_metadata();
     return 0;
 }
