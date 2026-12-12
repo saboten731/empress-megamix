@@ -50,6 +50,7 @@ static s32 pc_error(s32 r)
 }
 static s32 pc_empty(const u8 *p,u32 n){while(n--){if(*p++)return 0;LOOP_PAD();}return 1;}
 static void pc_zero(void *p,u32 n){u8 *q=p;while(n--){*q++=0;LOOP_PAD();}}
+#include "personal_graph.c"
 static int pc_load_section(void *context,mp_u64 index,const mp_section *s)
 {
     pc_job_t *j=context;(void)index;
@@ -168,6 +169,7 @@ static s32 pc_finish(s32 error)
 {
     pc_job_t *j=pc_job;cp_record *records=j->records;u32 count=j->count;
     if(!error && j->loading && (!j->native_seen || !j->charts_seen))error=MP_UNSUPPORTED;
+    if(!error && j->loading)error=pg_validate(j->domains);
     if(!error && j->loading && !ps_prepare_retained(records,count,&ps_pending_base,&ps_pending_base_n,ps_pending_tracked))error=MP_CALLBACK;
     if(!error){
         const mp_info *info=mp_tx_info(j->transaction);

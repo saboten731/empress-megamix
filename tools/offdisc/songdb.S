@@ -1201,6 +1201,28 @@ vd_fio_reject_hook:
         ASSET_HOOK resource_profile_rebuild_hook, resource_profile_rebuild
         ASSET_HOOK resource_profile_baseline_hook, resource_profile_baseline
 
+        # Player-owned call sites only. Tail-call the guarded retail
+        # entry for native rows with all six n32 arguments intact.
+        .macro PERSONAL name, body, retail
+        .globl \name
+\name:
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        beq $at, $zero, 1f
+        nop
+        j \retail
+        nop
+1:      SAVE
+        jal \body
+        nop
+        RESTORE
+        jr $ra
+        nop
+        .endm
+        PERSONAL personal_best_hook, personal_best, 0x177ad0
+        PERSONAL personal_read_hook, personal_read, 0x177750
+        PERSONAL personal_write_hook, personal_write, 0x1778c0
+        PERSONAL personal_reset_hook, personal_reset, 0x177970
+
         # The two rival formats own exactly99 songs x2styles x4stored charts.
         # Every reader/writer enters here, including graph, result and reset.
         # Their first native branch is relocated explicitly, including its

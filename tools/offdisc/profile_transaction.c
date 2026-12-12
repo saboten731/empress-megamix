@@ -1,5 +1,6 @@
 #include "profile_transaction.h"
 #include "profile_wire.h"
+#include "personal_graph.h"
 #include "save_probe.h"
 #if defined(__mips__)
 #define TX_PAD() __asm__ volatile("nop\n\tnop\n\tnop")
@@ -112,8 +113,9 @@ static int measure_start(void *context,int op,mp_u64 at,void *p,mp_u32 n)
     mp_transaction *t=context;(void)op;(void)at;(void)p;t->measure_result=(int)n;return 0;
 }
 static int measure_poll(void *context,int *out){mp_transaction *t=context;*out=t->measure_result;return 1;}
-static int editable(const mp_section *s)
+static int editable(const mp_section *s,const mp_section *incoming)
 {
+    if(personal_section(s))return personal_section(incoming);
     return s->version==1 && ((s->type==MP_METADATA && !s->stride) ||
         ((s->type==MP_CHARTS || s->type==MP_SONGS) && s->stride==48) || (s->type==MP_NATIVE && s->stride==1));
 }
@@ -128,7 +130,7 @@ static int guard_section(void *context,mp_u64 index,const mp_section *old)
     if(t->source_index==t->input.sections || t->incoming.type!=old->type)return MP_CONFLICT;
     int same=t->incoming.version==old->version && t->incoming.flags==old->flags && t->incoming.stride==old->stride &&
              t->incoming.count==old->count && t->incoming.bytes==old->bytes;
-    if(!same){t->same=0;if(t->read_kind==2 || !editable(old))return MP_CONFLICT;}
+    if(!same){t->same=0;if(t->read_kind==2 || !editable(old,&t->incoming))return MP_CONFLICT;}
     t->compare_page=same;return MP_OK;
 }
 static int guard_page(void *context,mp_u64 index,const mp_section *old,mp_u64 at,const void *p,mp_u32 n)
@@ -137,7 +139,7 @@ static int guard_page(void *context,mp_u64 index,const mp_section *old,mp_u64 at
     /* Packed input has already been decoded/CRC'd before the callback. It is
      * now safe to use this same bounded buffer for source comparison. */
     if(t->source->read(t->source->context,t->source_index,at,t->work->packed,n))return MP_CALLBACK;
-    if(!equal(p,t->work->packed,n)){t->same=0;if(t->read_kind==2 || !editable(old))return MP_CONFLICT;}
+    if(!equal(p,t->work->packed,n)){t->same=0;if(t->read_kind==2 || !editable(old,&t->incoming))return MP_CONFLICT;}
     return MP_OK;
 }
 mp_u32 mp_tx_bytes(void){return sizeof(mp_transaction);}
