@@ -40,6 +40,20 @@ u32 resource_note_count(s32 song,s32 dp,s32 diff,s32 side)
     return 0;
 }
 
+/* The percent text at 21d2b8 rejects signed wheel IDs even though
+ * 21e6b0 has already bound the imported score. Keep the native integer
+ * formula and animation. Never pass an unbound pointer or zero divisor. */
+s32 resource_rate_available(s32 song,u32 diff,u32 mode,const u8 *record)
+{
+    if((u32)song<E16_RESOURCE_SONGS)return 1;
+    if(song_catalog_row(song)<FIRST || !sdb.saves || (u8)song==PROBE ||
+       diff>=5 || mode>5 || mode==4)return 0;
+    u32 dp=mode==2;
+    if(!chart_identity(song,dp,diff) ||
+       record!=save_of(song,mode==5?0:mode,diff))return 0;
+    return resource_note_count(song,dp,diff,3)!=0;
+}
+
 #ifndef SONG_RESOURCE_TEST
 extern void resource_profile_rebuild_body(u8 *);
 extern void resource_profile_baseline_body(u8 *);

@@ -191,6 +191,11 @@ for _at,_target,_name in (
     (0x18e0a4,0x177970,'personal_reset_hook')):
     assert _at not in HOOKS
     HOOKS[_at]=(JAL(_target),'jal',_name)
+# The percent label has a branch-likely, including a zeroing delay
+# slot. Replace the load and branch together and resume at the boolean test.
+assert 0x21d2b8 not in HOOKS and 0x21d2bc not in HOOKS
+HOOKS[0x21d2b8]=(0x8ea20000,'j','resource_rate_hook')
+HOOKS[0x21d2bc]=(0x04420005,None,None)
 # Resource entry hooks protect all callers, rather than selected UI call sites.
 RESOURCE_HOOKS = (
     (0x177750,0x24020004,0x10e2000c,'resource_rival_graph_a'),
@@ -855,6 +860,7 @@ def main():
     for site,delay in ((0x1f017c,0x02e0382d),(0x20f608,0x03c0382d),
                        (0x1e4e70,0x260900a0),(0x1e500c,0x0040302d),(0x18e0a4,0x0260302d)):
         assert word(site+4)==delay, 'personal graph delay slot at %x' % site
+    assert word(0x21d2c0)==0x0000102d and word(0x21d2d4)==0x5440002b, 'percent gate'
     assert word(0x1ec694) == 0x7fb00000, 'BGA bind delay slot must save s0'
     for va, (o_, kind, sym) in HOOKS.items():
         words[va] = (o_, NOP if kind is None else (2 if kind == 'j' else 3) << 26 | (syms[sym] >> 2) & 0x3ffffff)

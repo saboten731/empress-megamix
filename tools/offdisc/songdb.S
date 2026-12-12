@@ -1195,6 +1195,17 @@ vd_fio_reject_hook:
 
         ASSET_HOOK resource_graph_target_hook, resource_graph_target
         ASSET_HOOK resource_note_count_hook, resource_note_count
+        .globl resource_rate_hook
+resource_rate_hook:
+        SAVE
+        lw $4, 0($21)
+        lw $5, 4($21)
+        lw $6, 8($21)
+        jal resource_rate_available
+        lw $7, 12($21)
+        RESTORE
+        j 0x21d2d4
+        nop
         ASSET_HOOK resource_derived_save_hook, resource_derived_save
         GSM_BODY resource_profile_rebuild_body, 0x27bdff90, 0x0000282d, 0x1e1a68
         GSM_BODY resource_profile_baseline_body, 0x27bdffb0, 0xffbf0040, 0x1e1d98

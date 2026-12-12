@@ -110,6 +110,16 @@ int main(void)
     assert(ensure_saves());save_profile_config[1]=2;
     native[100]=0x5a;cp_write32(native,cp_crc_full(native+4,sizeof native-4));
     bind_song(128,0);bind_song(104,1);bind_song(105,2);
+    /* Rate: the label must accept only a matching bound record. */
+    for(int mode=0;mode<6;mode++){
+        u8 *sv=save_of(128,mode==5?0:mode,1);
+        assert(!resource_rate_available(-128,1,mode,sv));
+        records[0x10a]=200;records[0x116]=80;records[0x118]=90;
+        assert(resource_rate_available(-128,1,mode,sv)==(mode!=4));
+        assert(!resource_rate_available(-1,1,mode,sv));
+        assert(!resource_rate_available(-128,1,mode,save_of(104,0,1)));
+        records[0x10a]=records[0x116]=records[0x118]=0;
+    }
     /* Graph: the unplayed sentinel differs from a measured zero. */
     assert(personal_best(owner,-128,0,1)==-1);
     assert(!personal_read(owner,-128,0,1,curve,&score) && score==-1);
