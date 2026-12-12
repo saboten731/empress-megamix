@@ -42,4 +42,5 @@ class PersonalGraphTest(unittest.TestCase):
             subprocess.run([cc, "-std=c11", "-O2", "-DCP_HOST_TEST",
                             "-I", str(src), "-I", temp, str(fixture),
                             *map(str, objects), "-o", str(exe)], check=True)
-            subprocess.run([str(exe)], check=True)
+            result = subprocess.run([str(exe)], check=True, stdout=subprocess.PIPE)
+            self.assertIn(b"missing personal sample after two lower scores OK", result.stdout)

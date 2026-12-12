@@ -96,6 +96,18 @@ static void earned(int song,int score)
     sv[8]=score;sv[9]=score>>8;sv[11]=0x30;sv[15]=0xa0;
     ps_share_record(song,1,1);
 }
+/* A total is sufficient to leave FIRST TRY, but never a live sample.
+ * Start with a dirty buffer, just as on a retry without a usable graph. */
+static void missing_curve(void *owner,int song,int best)
+{
+    short score=123;
+    u16 curve[61];
+    memset(curve,0x55,sizeof curve);
+    assert(personal_best(owner,song,0,1)==best);
+    assert(!personal_read(owner,song,0,1,curve,&score));
+    assert(score==-1 && curve[0]==0 && curve[60]==0x5555);
+}
+
 int main(void)
 {
     static u8 ids[4][16]={{3},{2},{1},{4}},alias[3],records[3*0x134],saves[NSAVE*0x230];
@@ -123,6 +135,15 @@ int main(void)
     /* Graph: the unplayed sentinel differs from a measured zero. */
     assert(personal_best(owner,-128,0,1)==-1);
     assert(!personal_read(owner,-128,0,1,curve,&score) && score==-1);
+    missing_curve(owner,-128,-1);
+    earned(128,1087);
+    for(int i=0;i<2;i++){
+        memset(run,17,60);run[0]=44;
+        personal_write(owner,-128,0,1,run,1047);
+        missing_curve(owner,-128,1087);
+        assert(!*pg_link() && save_of(128,1,1)[15]==0xa0);
+    }
+    puts("missing personal sample after two lower scores OK");
     earned(128,1200);
     /* Old compact file with no graph, including a distinct lamp and grade. */
     assert(!transact(MP_TX_SAVE|MP_TX_CREATE));assert(!transact(0));
@@ -171,6 +192,8 @@ int main(void)
     earned(254,1300);
     assert(personal_best(owner,254,0,1)==1300);
     assert(!personal_read(owner,254,0,1,curve,&score) && score==-1);
+    assert(!transact(MP_TX_SAVE));pc_forget();assert(!transact(0));
+    missing_curve(owner,-2,1300);
     earned(254,1260);
     pc_domain *domain=*pg_link();
     /* Simulate a full opaque budget without allocating half a MiB. */

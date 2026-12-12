@@ -191,6 +191,11 @@ for _at,_target,_name in (
     (0x18e0a4,0x177970,'personal_reset_hook')):
     assert _at not in HOOKS
     HOOKS[_at]=(JAL(_target),'jal',_name)
+# Move the personal delta's load and signed comparison together. No
+# changes to the separate rival, level, bar or FIRST TRY branches.
+assert 0x1ed9c4 not in HOOKS and 0x1ed9c8 not in HOOKS
+HOOKS[0x1ed9c4]=(0x8e82000c,'j','personal_delta_hook')
+HOOKS[0x1ed9c8]=(0x0055082a,None,None)
 # The percent label has a branch-likely, including a zeroing delay
 # slot. Replace the load and branch together and resume at the boolean test.
 assert 0x21d2b8 not in HOOKS and 0x21d2bc not in HOOKS
@@ -860,6 +865,11 @@ def main():
     for site,delay in ((0x1f017c,0x02e0382d),(0x20f608,0x03c0382d),
                        (0x1e4e70,0x260900a0),(0x1e500c,0x0040302d),(0x18e0a4,0x0260302d)):
         assert word(site+4)==delay, 'personal graph delay slot at %x' % site
+    # Current song getter, completion flag, personal sample and both exits.
+    for site,expected in ((0x205e04,0x8f828a1c),(0x1f6534,0x0053882a),(0x1f6538,0x3a310001),
+                          (0x1ed900,0x0120b82d),(0x1ed910,0x00e0a82d),
+                          (0x1ed9cc,0x14200013),(0x1ed9d0,0),(0x1edb74,0x8e83002c)):
+        assert word(site)==expected, 'personal HUD precondition at %x' % site
     assert word(0x21d2c0)==0x0000102d and word(0x21d2d4)==0x5440002b, 'percent gate'
     assert word(0x1ec694) == 0x7fb00000, 'BGA bind delay slot must save s0'
     for va, (o_, kind, sym) in HOOKS.items():

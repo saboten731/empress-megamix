@@ -1234,6 +1234,28 @@ resource_rate_hook:
         PERSONAL personal_write_hook, personal_write, 0x1778c0
         PERSONAL personal_reset_hook, personal_reset, 0x177970
 
+        # Retail has already excluded FIRST TRY and disabled comparisons.
+        # s5 = live personal sample, s7 = judged notes >= total (also gates
+        # the LV row). Only change the local operand, never the bar or ghost.
+        .globl personal_delta_hook
+personal_delta_hook:
+        bgez $s5, 1f
+        nop
+        lw $v0, -0x75e4($gp)       # current song, as in 0x205e00
+        sltiu $at, $v0, FIRST      # native rows retain the retail path
+        bne $at, $zero, 1f
+        nop
+        beq $s7, $zero, 2f
+        lw $v0, 0x10($s4)         # final personal best, not the rival
+        blez $v0, 2f
+        nop
+        move $s5, $v0
+1:      lw $v0, 0x0c($s4)
+        j 0x1ed9cc
+        slt $at, $v0, $s5
+2:      j 0x1edb74                # no MYBEST row; keep TARGET and LV
+        nop
+
         # The two rival formats own exactly99 songs x2styles x4stored charts.
         # Every reader/writer enters here, including graph, result and reset.
         # Their first native branch is relocated explicitly, including its
